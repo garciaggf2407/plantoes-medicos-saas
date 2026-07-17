@@ -2,7 +2,7 @@
 
 **Data:** 2026-07-11
 **Escopo:** monorepo completo (`apps/api`, `apps/web`, `packages/shared`), HEAD do branch `main` neste momento.
-**Responsável pela execução:** sessão de execução autônoma do blueprint (ATHENA OS).
+**Responsável pela execução:** sessão de execução autônoma de agente de codificação.
 **Método:** as três verificações rodaram localmente, com evidência anexada abaixo. Nenhum
 resultado foi assumido ou estimado — todo achado listado veio da saída real da ferramenta.
 
