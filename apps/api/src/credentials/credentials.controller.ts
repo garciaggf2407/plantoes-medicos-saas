@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
 import { UseFilters, UseInterceptors, UploadedFile, Res } from "@nestjs/common";
 import { ArgumentsHost, Catch, ExceptionFilter, PayloadTooLargeException } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -54,6 +54,9 @@ export class CredentialsController {
     @Body("organizationId") organizationId: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
+    if (!file) {
+      throw new BadRequestException("Arquivo é obrigatório");
+    }
     return this.credentials.submitCredential(actor, {
       organizationId,
       file: { buffer: file.buffer, mimetype: file.mimetype, size: file.size },

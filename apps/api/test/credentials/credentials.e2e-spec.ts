@@ -283,6 +283,14 @@ describe("Perfil médico e credenciais (integração)", () => {
       expect(res.status).toBe(400);
     });
 
+    it("rejeita requisição sem arquivo anexado com 400", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .field("organizationId", orgA.id);
+      expect(res.status).toBe(400);
+    });
+
     it("reenvio (após novo POST) reseta status para PENDING", async () => {
       await request(app.getHttpServer())
         .post("/doctors/me/credentials")
