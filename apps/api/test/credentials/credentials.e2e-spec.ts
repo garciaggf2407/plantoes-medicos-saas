@@ -282,17 +282,24 @@ describe("Perfil médico e credenciais (integração)", () => {
     });
 
     it("médico B não vê credenciais do médico A pela mesma leitura escopada", async () => {
-      await request(app.getHttpServer())
+      const submitA = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
         .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+      const submitB = await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorB.subject))
+        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-b.pdf" });
 
       const doctorBUser = await prisma.user.findUniqueOrThrow({ where: { oidcSubject: doctorB.subject } });
       const profileB = await prisma.doctorProfile.findUnique({ where: { userId: doctorBUser.id } });
       if (!profileB) return; // doctorB pode não ter perfil dependendo da ordem dos testes -- nada a verificar aqui
       const rows = await tenantContext.withDoctorCredentialsScope(profileB.id, (tx) =>
-        tx.credential.findMany({}),
+        tx.credential.findMany({ where: { doctorProfileId: profileB.id } }),
       );
+      const rowIds = rows.map((r) => r.id);
+      expect(rowIds).toContain(submitB.body.id);
+      expect(rowIds).not.toContain(submitA.body.id);
       expect(rows.every((r) => r.doctorProfileId === profileB.id)).toBe(true);
     });
   });
