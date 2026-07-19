@@ -223,14 +223,19 @@ describe("Leitura cross-tenant do SUPERADMIN (integração — GET /organization
     }
   });
 
-  it("(4) DOCTOR autenticado recebe 403 em GET /organizations e GET /organizations/:id/detail", async () => {
-    const listRes = await request(app.getHttpServer()).get("/organizations").set("Cookie", cookieFor(doctor.subject));
-    expect(listRes.status).toBe(403);
-
+  it("(4) DOCTOR autenticado recebe 403 em GET /organizations/:id/detail (mas 200 em GET /organizations)", async () => {
     const detailRes = await request(app.getHttpServer())
       .get(`/organizations/${orgA.id}/detail`)
       .set("Cookie", cookieFor(doctor.subject));
     expect(detailRes.status).toBe(403);
+  });
+
+  it("DOCTOR consegue listar hospitais (BP credencial-upload)", async () => {
+    const res = await request(app.getHttpServer())
+      .get("/organizations")
+      .set("Cookie", cookieFor(doctor.subject));
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body)).toBe(true);
   });
 
   it("(5) HOSPITAL_ADMIN autenticado recebe 403 em ambas as rotas, mesmo tentando ver o PRÓPRIO hospital", async () => {

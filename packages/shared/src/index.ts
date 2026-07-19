@@ -88,7 +88,7 @@ export interface PendingApplicationDto {
   doctorProfile: DoctorSummaryDto;
 }
 
-/** Hospital na listagem cross-tenant do SUPERADMIN (GET /organizations, BP-2026-07-13-001, E-2). */
+/** Hospital na listagem cross-tenant (GET /organizations) -- consumida pelo SUPERADMIN (BP-2026-07-13-001, E-2) e pelo DOCTOR (seleção de hospital em /medico/credenciais). */
 export interface OrganizationSummaryDto {
   id: string;
   name: string;
