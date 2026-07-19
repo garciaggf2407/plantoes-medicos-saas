@@ -13,6 +13,7 @@ const NAV_BY_ROLE: Record<string, Array<{ href: string; label: string }>> = {
   DOCTOR: [
     { href: "/medico/plantoes", label: "Plantões disponíveis" },
     { href: "/medico/calendario", label: "Minha agenda" },
+    { href: "/medico/credenciais", label: "Minhas credenciais" },
   ],
   HOSPITAL_ADMIN: [
     { href: "/admin/plantoes", label: "Gestão de plantões" },
