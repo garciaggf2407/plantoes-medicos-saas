@@ -91,10 +91,18 @@ export default function CredenciaisPage() {
   }
 
   async function downloadEvidence(credentialId: string, organizationId: string) {
+    const win = window.open("", "_blank", "noopener,noreferrer");
     try {
       const blob = await apiFetchBlob(`/credentials/${credentialId}/evidence?organizationId=${organizationId}`);
       const url = URL.createObjectURL(blob);
-      window.open(url, "_blank");
+      if (win) {
+        win.location.href = url;
+      } else {
+        setRowStates((prev) => ({
+          ...prev,
+          [organizationId]: { submitting: false, error: "Não foi possível abrir o arquivo enviado. Verifique o bloqueador de pop-ups." },
+        }));
+      }
     } catch {
       setRowStates((prev) => ({ ...prev, [organizationId]: { submitting: false, error: "Não foi possível abrir o arquivo enviado." } }));
     }
@@ -147,6 +155,10 @@ export default function CredenciaisPage() {
                       className="text-sm"
                     />
                   </label>
+                </div>
+              )}
+              {(row.submitting || row.error) && (
+                <div className="mt-3">
                   {row.submitting && <LoadingState message="Enviando…" />}
                   {row.error && <ErrorState message={row.error} />}
                 </div>
