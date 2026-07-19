@@ -12,3 +12,4 @@ dump.rdb
 apps/web/test-results/
 apps/web/playwright-report/
 .vercel/
+.superpowers/
