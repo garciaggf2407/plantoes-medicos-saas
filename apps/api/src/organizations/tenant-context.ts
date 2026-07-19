@@ -115,6 +115,27 @@ export class TenantContextService {
 
   /**
    * Executa `work` dentro de uma transação com
+   * app.current_doctor_profile_id definida via set_config,
+   * habilitando a política doctor_self_credentials em credentials.
+   * Permite ao médico ler as próprias credenciais em QUALQUER
+   * hospital onde já enviou evidência -- sem conceder acesso a
+   * credencial de outro médico nem a nenhuma escrita.
+   */
+  async withDoctorCredentialsScope<T>(
+    doctorProfileId: string,
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    if (!doctorProfileId) {
+      throw new ForbiddenException("Perfil médico não resolvido — operação bloqueada (fail closed)");
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_doctor_profile_id', ${doctorProfileId}, true)`;
+      return work(tx);
+    });
+  }
+
+  /**
+   * Executa `work` dentro de uma transação com
    * app.current_actor_user_id definida via set_config, habilitando as
    * políticas notification_recipient_select/update em notifications
    * (T-5.1.3). Permite ao usuário ler e marcar como lida suas

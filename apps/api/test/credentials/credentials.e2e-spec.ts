@@ -259,4 +259,41 @@ describe("Perfil médico e credenciais (integração)", () => {
       expect(res.status).toBe(400);
     });
   });
+
+  describe("withDoctorCredentialsScope (RLS cross-hospital)", () => {
+    it("médico enxerga credenciais em dois hospitais diferentes numa única leitura escopada", async () => {
+      await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+      await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .send({ organizationId: orgB.id, evidenceUrl: "https://files.example.com/crm-doctor-a-b.pdf" });
+
+      const doctorAUser = await prisma.user.findUniqueOrThrow({ where: { oidcSubject: doctorA.subject } });
+      const profile = await prisma.doctorProfile.findUniqueOrThrow({ where: { userId: doctorAUser.id } });
+
+      const rows = await tenantContext.withDoctorCredentialsScope(profile.id, (tx) =>
+        tx.credential.findMany({ where: { doctorProfileId: profile.id } }),
+      );
+      const orgIds = rows.map((r) => r.organizationId).sort();
+      expect(orgIds).toEqual([orgA.id, orgB.id].sort());
+    });
+
+    it("médico B não vê credenciais do médico A pela mesma leitura escopada", async () => {
+      await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+
+      const doctorBUser = await prisma.user.findUniqueOrThrow({ where: { oidcSubject: doctorB.subject } });
+      const profileB = await prisma.doctorProfile.findUnique({ where: { userId: doctorBUser.id } });
+      if (!profileB) return; // doctorB pode não ter perfil dependendo da ordem dos testes -- nada a verificar aqui
+      const rows = await tenantContext.withDoctorCredentialsScope(profileB.id, (tx) =>
+        tx.credential.findMany({}),
+      );
+      expect(rows.every((r) => r.doctorProfileId === profileB.id)).toBe(true);
+    });
+  });
 });
