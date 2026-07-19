@@ -1,7 +1,11 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  css: false,
+  css: {
+    postcss: {
+      plugins: [],
+    },
+  },
   test: {
     globals: true,
   },
