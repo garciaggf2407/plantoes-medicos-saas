@@ -26,6 +26,7 @@ numa página dedicada.
 | Provedor de storage | MinIO (S3-compatível), no mesmo `docker-compose.yml` do projeto | Cloudflare R2 — exige conta externa até para rodar localmente |
 | Transporte do arquivo | Proxy pela API (multipart POST / stream GET) | Presigned URLs direto browser↔MinIO — exigiria expor o MinIO à rede pública e reescrever a autorização de leitura fora do padrão per-request que `getCredential` já usa |
 | Ponto de entrada na UI | Página dedicada `/medico/credenciais`, listando status por hospital | Inline só no fluxo de candidatura — descartado por não permitir envio preventivo antes de tentar se candidatar |
+| Acesso do médico à lista de hospitais | Adicionar `UserRole.DOCTOR` ao `@Roles` de `GET /organizations` (dado sem RLS, sem PII sensível: `id`/`name`/`city`/`address`) | Endpoint novo dedicado — descartado por duplicar dado idêntico sem ganho de isolamento real |
 
 ## Arquitetura
 
@@ -69,6 +70,11 @@ estrutura. `status` (PENDING/APPROVED/REJECTED/EXPIRED), `reviewedByUserId`, `re
 
 **`MinioService` (novo):** encapsula put/get/delete de objetos via `@aws-sdk/client-s3`
 (compatível com a API S3 do MinIO). Injetado em `CredentialsService`.
+
+**`OrganizationsController`:** `GET /organizations` passa a aceitar também `UserRole.DOCTOR`
+em `@Roles` (hoje só `SUPERADMIN`). Mesmo `ListOrganizationsUseCase`, sem mudança de dado —
+a tabela `organizations` não tem RLS e os campos retornados (`id`/`name`/`city`/`address`) não
+são sensíveis.
 
 **Infra:** serviço `minio` novo em `infra/docker-compose.yml`, ao lado de `postgres`/`redis`,
 com criação do bucket no entrypoint de setup. Variáveis novas em `infra/.env.example`
