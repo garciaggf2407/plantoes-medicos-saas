@@ -17,6 +17,9 @@ process.env.OIDC_ISSUER_URL = "";
 process.env.COOKIE_SECURE ??= "true";
 process.env.DATABASE_URL =
   "postgresql://plantoes_app:plantoes_app_dev_local@localhost:5432/plantoes_medicos?schema=public";
+// MINIO_* vem de vitest.config.ts (test.env) -- StorageModule agora é
+// importado por CredentialsModule, então qualquer teste e2e que
+// compila o AppModule precisa desses valores.
 
 describe("Perfil médico e credenciais (integração)", () => {
   let app: INestApplication;
@@ -180,64 +183,73 @@ describe("Perfil médico e credenciais (integração)", () => {
     });
   });
 
-  describe("POST /doctors/me/credentials + GET /credentials/:id", () => {
-    it("médico envia evidência de CRM para um hospital", async () => {
+  describe("POST /doctors/me/credentials (multipart) + GET /credentials/:id + GET /credentials/:id/evidence", () => {
+    const pdfBytes = Buffer.from("%PDF-1.4 evidência de teste");
+
+    it("médico envia evidência de CRM (arquivo) para um hospital", async () => {
       const res = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
       expect(res.status).toBe(201);
       expect(res.body.status).toBe("PENDING");
+      expect(res.body.evidenceUrl).not.toContain("http"); // agora é object key interna, não URL externa
     });
 
-    it("evidência de CRM é visível para o médico dono", async () => {
+    it("evidência de CRM é baixável pelo médico dono via /evidence", async () => {
       const submit = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
 
       const res = await request(app.getHttpServer())
-        .get(`/credentials/${submit.body.id}`)
+        .get(`/credentials/${submit.body.id}/evidence`)
         .query({ organizationId: orgA.id })
         .set("Cookie", cookieFor(doctorA.subject));
       expect(res.status).toBe(200);
-      expect(res.body.evidenceUrl).toBe("https://files.example.com/crm-doctor-a.pdf");
+      expect(res.headers["content-type"]).toBe("application/pdf");
+      expect(Buffer.compare(res.body, pdfBytes)).toBe(0);
     });
 
-    it("evidência de CRM é visível para o admin do hospital vinculado", async () => {
+    it("evidência de CRM é baixável pelo admin do hospital vinculado via /evidence", async () => {
       const submit = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
 
       const res = await request(app.getHttpServer())
-        .get(`/credentials/${submit.body.id}`)
+        .get(`/credentials/${submit.body.id}/evidence`)
         .query({ organizationId: orgA.id })
         .set("Cookie", cookieFor(adminSameOrg.subject));
       expect(res.status).toBe(200);
     });
 
-    it("evidência de CRM NÃO é visível para admin de outro hospital", async () => {
+    it("evidência de CRM NÃO é baixável por admin de outro hospital", async () => {
       const submit = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
 
       const res = await request(app.getHttpServer())
-        .get(`/credentials/${submit.body.id}`)
+        .get(`/credentials/${submit.body.id}/evidence`)
         .query({ organizationId: orgA.id })
         .set("Cookie", cookieFor(adminOtherOrg.subject));
       expect(res.status).toBe(403);
     });
 
-    it("evidência de CRM NÃO é visível para outro médico", async () => {
+    it("evidência de CRM NÃO é baixável por outro médico", async () => {
       const submit = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
 
       const res = await request(app.getHttpServer())
-        .get(`/credentials/${submit.body.id}`)
+        .get(`/credentials/${submit.body.id}/evidence`)
         .query({ organizationId: orgA.id })
         .set("Cookie", cookieFor(doctorB.subject));
       expect(res.status).toBe(403);
@@ -247,29 +259,107 @@ describe("Perfil médico e credenciais (integração)", () => {
       const res = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: randomUUID(), evidenceUrl: "https://files.example.com/x.pdf" });
+        .field("organizationId", randomUUID())
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
       expect(res.status).toBe(400);
     });
 
-    it("rejeita evidenceUrl inválida com 400", async () => {
+    it("rejeita tipo de arquivo não suportado com 400", async () => {
       const res = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "not-a-url" });
+        .field("organizationId", orgA.id)
+        .attach("file", Buffer.from("not a real doc"), { filename: "crm.txt", contentType: "text/plain" });
       expect(res.status).toBe(400);
+    });
+
+    it("rejeita arquivo maior que 5MB com 400", async () => {
+      const bigFile = Buffer.alloc(5 * 1024 * 1024 + 1, 1);
+      const res = await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .field("organizationId", orgA.id)
+        .attach("file", bigFile, { filename: "crm.pdf", contentType: "application/pdf" });
+      expect(res.status).toBe(400);
+    });
+
+    it("reenvio (após novo POST) reseta status para PENDING", async () => {
+      await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
+
+      await tenantContext.withTenantScope(orgA.id, async (tx) => {
+        const doctorAUser = await prisma.user.findUniqueOrThrow({ where: { oidcSubject: doctorA.subject } });
+        const profile = await prisma.doctorProfile.findUniqueOrThrow({ where: { userId: doctorAUser.id } });
+        await tx.credential.update({
+          where: { doctorProfileId_organizationId: { doctorProfileId: profile.id, organizationId: orgA.id } },
+          data: { status: "REJECTED", justification: "Documento ilegível" },
+        });
+      });
+
+      const resend = await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm-v2.pdf", contentType: "application/pdf" });
+      expect(resend.status).toBe(201);
+      expect(resend.body.status).toBe("PENDING");
+      expect(resend.body.justification).toBeNull();
+    });
+  });
+
+  describe("GET /doctors/me/credentials", () => {
+    it("lista as credenciais do médico logado em todos os hospitais, sem evidenceUrl", async () => {
+      const pdfBytes = Buffer.from("%PDF-1.4 evidência de teste");
+      await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
+      await request(app.getHttpServer())
+        .post("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject))
+        .field("organizationId", orgB.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
+
+      const res = await request(app.getHttpServer())
+        .get("/doctors/me/credentials")
+        .set("Cookie", cookieFor(doctorA.subject));
+      expect(res.status).toBe(200);
+      const orgIds = res.body.map((c: { organizationId: string }) => c.organizationId).sort();
+      expect(orgIds).toEqual([orgA.id, orgB.id].sort());
+      expect(res.body.every((c: Record<string, unknown>) => !("evidenceUrl" in c))).toBe(true);
+    });
+
+    it("médico sem credencial nenhuma recebe lista vazia (200), não erro", async () => {
+      const freshDoctor = { subject: `doctor-fresh-${randomUUID()}`, email: `doctor-fresh-${randomUUID()}@example.com` };
+      const user = await prisma.user.create({ data: { oidcSubject: freshDoctor.subject, email: freshDoctor.email, role: UserRole.DOCTOR } });
+      createdUserIds.push(user.id);
+
+      const res = await request(app.getHttpServer())
+        .get("/doctors/me/credentials")
+        .set("Cookie", cookieFor(freshDoctor.subject));
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual([]);
     });
   });
 
   describe("withDoctorCredentialsScope (RLS cross-hospital)", () => {
+    const pdfBytes = Buffer.from("%PDF-1.4 evidência de teste");
+
     it("médico enxerga credenciais em dois hospitais diferentes numa única leitura escopada", async () => {
       await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
       await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgB.id, evidenceUrl: "https://files.example.com/crm-doctor-a-b.pdf" });
+        .field("organizationId", orgB.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
 
       const doctorAUser = await prisma.user.findUniqueOrThrow({ where: { oidcSubject: doctorA.subject } });
       const profile = await prisma.doctorProfile.findUniqueOrThrow({ where: { userId: doctorAUser.id } });
@@ -285,11 +375,13 @@ describe("Perfil médico e credenciais (integração)", () => {
       const submitA = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorA.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-a.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
       const submitB = await request(app.getHttpServer())
         .post("/doctors/me/credentials")
         .set("Cookie", cookieFor(doctorB.subject))
-        .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm-doctor-b.pdf" });
+        .field("organizationId", orgA.id)
+        .attach("file", pdfBytes, { filename: "crm.pdf", contentType: "application/pdf" });
 
       const doctorBUser = await prisma.user.findUniqueOrThrow({ where: { oidcSubject: doctorB.subject } });
       const profileB = await prisma.doctorProfile.findUnique({ where: { userId: doctorBUser.id } });

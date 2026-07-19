@@ -1,8 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { UserRole } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { TenantContextService } from "../organizations/tenant-context";
 import { ListCitiesUseCase } from "../organizations/list-cities.use-case";
+import { StorageService } from "../storage/storage.service";
 import type { AuthenticatedUser } from "../identity/guards/authentication.guard";
 
 export interface DoctorProfileInput {
@@ -18,21 +20,36 @@ export interface DoctorProfileInput {
   city?: string;
 }
 
+export interface SubmitCredentialFile {
+  buffer: Buffer;
+  mimetype: string;
+  size: number;
+}
+
 export interface SubmitCredentialInput {
   organizationId: string;
-  evidenceUrl: string;
+  file: SubmitCredentialFile;
+}
+
+const ALLOWED_EVIDENCE_MIME_TO_EXTENSION: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+};
+export const MAX_EVIDENCE_FILE_BYTES = 5 * 1024 * 1024;
+
+function validateEvidenceFile(file: SubmitCredentialFile): string {
+  const extension = ALLOWED_EVIDENCE_MIME_TO_EXTENSION[file.mimetype];
+  if (!extension) {
+    throw new BadRequestException("Arquivo deve ser PDF, JPG ou PNG");
+  }
+  if (file.size > MAX_EVIDENCE_FILE_BYTES) {
+    throw new BadRequestException("Arquivo deve ter no máximo 5MB");
+  }
+  return extension;
 }
 
 const PHONE_PATTERN = /^\+?[0-9\s()-]{8,20}$/;
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
 
 function validateDoctorProfileInput(input: DoctorProfileInput): void {
   if (!input.crmNumber || input.crmNumber.trim().length < 3) {
@@ -65,6 +82,7 @@ export class CredentialsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly listCities: ListCitiesUseCase,
+    private readonly storage: StorageService,
   ) {}
 
   async upsertOwnProfile(actor: AuthenticatedUser, input: DoctorProfileInput) {
@@ -120,9 +138,7 @@ export class CredentialsService {
     if (actor.role !== UserRole.DOCTOR) {
       throw new ForbiddenException("Somente médico envia evidência de credencial");
     }
-    if (!isHttpUrl(input.evidenceUrl)) {
-      throw new BadRequestException("evidenceUrl deve ser uma URL http(s) válida");
-    }
+    const extension = validateEvidenceFile(input.file);
 
     const profile = await this.prisma.doctorProfile.findUnique({ where: { userId: actor.id } });
     if (!profile) {
@@ -133,6 +149,9 @@ export class CredentialsService {
     if (!organization) {
       throw new BadRequestException("Hospital informado não existe");
     }
+
+    const objectKey = `credentials/${input.organizationId}/${profile.id}/${randomUUID()}.${extension}`;
+    await this.storage.putObject(objectKey, input.file.buffer, input.file.mimetype);
 
     return this.tenantContext.withTenantScope(input.organizationId, (tx) =>
       tx.credential.upsert({
@@ -145,10 +164,10 @@ export class CredentialsService {
         create: {
           doctorProfileId: profile.id,
           organizationId: input.organizationId,
-          evidenceUrl: input.evidenceUrl,
+          evidenceUrl: objectKey,
         },
         update: {
-          evidenceUrl: input.evidenceUrl,
+          evidenceUrl: objectKey,
           status: "PENDING",
           reviewedByUserId: null,
           reviewedAt: null,
@@ -212,5 +231,46 @@ export class CredentialsService {
         },
       }),
     );
+  }
+
+  /**
+   * Evidência em bytes de UMA credencial. Reaplica a MESMA
+   * autorização de getCredential (dono ou admin do hospital
+   * vinculado) -- nenhuma checagem nova, nenhum caminho alternativo.
+   */
+  async getEvidenceFile(actor: AuthenticatedUser, credentialId: string, organizationId: string) {
+    const credential = await this.getCredential(actor, credentialId, organizationId);
+    return this.storage.getObject(credential.evidenceUrl);
+  }
+
+  /**
+   * Credenciais do PRÓPRIO médico em qualquer hospital
+   * (withDoctorCredentialsScope, RLS doctor_self_credentials).
+   * evidenceUrl nunca é retornado -- o arquivo só sai por
+   * getEvidenceFile, que reaplica autorização por credencial.
+   */
+  async listOwnCredentials(actor: AuthenticatedUser) {
+    if (actor.role !== UserRole.DOCTOR) {
+      throw new ForbiddenException("Somente médico lista as próprias credenciais");
+    }
+    const profile = await this.prisma.doctorProfile.findUnique({ where: { userId: actor.id } });
+    if (!profile) {
+      return [];
+    }
+    const rows = await this.tenantContext.withDoctorCredentialsScope(profile.id, (tx) =>
+      tx.credential.findMany({
+        where: { doctorProfileId: profile.id },
+        orderBy: { createdAt: "desc" },
+        include: { organization: { select: { name: true } } },
+      }),
+    );
+    return rows.map((c) => ({
+      id: c.id,
+      organizationId: c.organizationId,
+      organizationName: c.organization.name,
+      status: c.status,
+      justification: c.justification,
+      createdAt: c.createdAt,
+    }));
   }
 }

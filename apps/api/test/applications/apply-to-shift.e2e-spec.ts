@@ -107,7 +107,8 @@ describe("POST /applications (integração — candidatura idempotente)", () => 
     const submitRes = await request(app.getHttpServer())
       .post("/doctors/me/credentials")
       .set("Cookie", cookieFor(doctor.subject))
-      .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm.pdf" });
+      .field("organizationId", orgA.id)
+      .attach("file", Buffer.from("%PDF-1.4 evidência de teste"), { filename: "crm.pdf", contentType: "application/pdf" });
 
     await request(app.getHttpServer())
       .post(`/credentials/${submitRes.body.id}/review`)

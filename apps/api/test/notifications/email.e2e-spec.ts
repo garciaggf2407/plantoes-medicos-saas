@@ -78,7 +78,8 @@ describe("EmailAdapter (integração — T-5.1.4)", () => {
     const submitRes = await request(app.getHttpServer())
       .post("/doctors/me/credentials")
       .set("Cookie", cookieFor(subject))
-      .send({ organizationId: orgA.id, evidenceUrl: "https://files.example.com/crm.pdf" });
+      .field("organizationId", orgA.id)
+      .attach("file", Buffer.from("%PDF-1.4 evidência de teste"), { filename: "crm.pdf", contentType: "application/pdf" });
     await request(app.getHttpServer())
       .post(`/credentials/${submitRes.body.id}/review`)
       .set("Cookie", cookieFor(adminA.subject))

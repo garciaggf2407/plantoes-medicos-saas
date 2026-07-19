@@ -48,7 +48,8 @@ describe("POST /credentials/:id/review (integração — revisão manual de cred
     const res = await request(app.getHttpServer())
       .post("/doctors/me/credentials")
       .set("Cookie", cookieFor(doctor.subject))
-      .send({ organizationId: orgA.id, evidenceUrl: `https://files.example.com/${randomUUID()}.pdf` });
+      .field("organizationId", orgA.id)
+      .attach("file", Buffer.from("%PDF-1.4 evidência de teste"), { filename: "crm.pdf", contentType: "application/pdf" });
     return res.body.id as string;
   }
 

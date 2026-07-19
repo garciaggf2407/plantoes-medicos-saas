@@ -128,6 +128,21 @@ export interface CredentialSummaryDto {
 }
 
 /**
+ * Credencial do PRÓPRIO médico, em qualquer hospital onde já enviou
+ * evidência (GET /doctors/me/credentials, withDoctorCredentialsScope).
+ * evidenceUrl nunca é incluído -- o arquivo só é acessível via GET
+ * /credentials/:id/evidence, que reaplica a autorização de getCredential.
+ */
+export interface MyCredentialDto {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  status: CredentialStatusDto;
+  justification: string | null;
+  createdAt: string;
+}
+
+/**
  * Detalhe operacional de UM hospital para o SUPERADMIN (GET
  * /organizations/:id/detail) — profile completo + todos os plantões
  * (qualquer status) + todas as candidaturas + todas as credenciais.

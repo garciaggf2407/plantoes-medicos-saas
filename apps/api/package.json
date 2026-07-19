@@ -41,6 +41,7 @@
     "@swc/core": "^1.9.3",
     "@types/cookie-parser": "^1.4.8",
     "@types/express": "^5.0.0",
+    "@types/multer": "^2.2.0",
     "@types/node": "^22.10.0",
     "@types/supertest": "^6.0.2",
     "eslint": "^9.39.4",
