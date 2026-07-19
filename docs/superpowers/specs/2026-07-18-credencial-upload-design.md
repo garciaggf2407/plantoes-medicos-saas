@@ -27,6 +27,7 @@ numa página dedicada.
 | Transporte do arquivo | Proxy pela API (multipart POST / stream GET) | Presigned URLs direto browser↔MinIO — exigiria expor o MinIO à rede pública e reescrever a autorização de leitura fora do padrão per-request que `getCredential` já usa |
 | Ponto de entrada na UI | Página dedicada `/medico/credenciais`, listando status por hospital | Inline só no fluxo de candidatura — descartado por não permitir envio preventivo antes de tentar se candidatar |
 | Acesso do médico à lista de hospitais | Adicionar `UserRole.DOCTOR` ao `@Roles` de `GET /organizations` (dado sem RLS, sem PII sensível: `id`/`name`/`city`/`address`) | Endpoint novo dedicado — descartado por duplicar dado idêntico sem ganho de isolamento real |
+| Listagem de credenciais do médico entre hospitais | Nova migration + policy `doctor_self_credentials` em `credentials` (`FOR SELECT USING (doctor_profile_id = current_setting('app.current_doctor_profile_id', true))`), espelhando `doctor_self_calendar` já existente para `shifts`/`applications` | Reduzir a tela para mostrar um hospital por vez, sem listagem agregada — descartado por perder a visão consolidada que motivou a página dedicada |
 
 ## Arquitetura
 
@@ -48,10 +49,25 @@ vinculado).
 
 ## Dados
 
-Sem migration de schema. `Credential.evidenceUrl` passa a armazenar a *object key* no bucket
-MinIO em vez de uma URL externa arbitrária — mudança de semântica do campo existente, não de
-estrutura. `status` (PENDING/APPROVED/REJECTED/EXPIRED), `reviewedByUserId`, `reviewedAt`,
-`justification` já cobrem o ciclo de vida necessário.
+Sem mudança de schema (colunas/tabelas). Uma migration nova é necessária mesmo assim, só de
+RLS: a tabela `credentials` hoje só tem a policy `tenant_isolation` (um hospital por vez via
+`app.current_organization_id`), sem a policy cross-hospital que `GET /doctors/me/credentials`
+precisa. Migration nova adiciona `doctor_self_credentials`, mesmo padrão de
+`doctor_self_calendar` (`20260710223000_doctor_calendar_policy`):
+
+```sql
+CREATE POLICY doctor_self_credentials ON "credentials"
+  FOR SELECT
+  USING (doctor_profile_id = current_setting('app.current_doctor_profile_id', true));
+```
+
+E um método novo em `TenantContextService`, espelhando `withDoctorCalendarScope`:
+`withDoctorCredentialsScope(doctorProfileId, work)`, setando `app.current_doctor_profile_id`.
+
+`Credential.evidenceUrl` passa a armazenar a *object key* no bucket MinIO em vez de uma URL
+externa arbitrária — mudança de semântica do campo existente, não de estrutura. `status`
+(PENDING/APPROVED/REJECTED/EXPIRED), `reviewedByUserId`, `reviewedAt`, `justification` já
+cobrem o ciclo de vida necessário.
 
 ## Backend
 
@@ -63,8 +79,8 @@ estrutura. `status` (PENDING/APPROVED/REJECTED/EXPIRED), `reviewedByUserId`, `re
   `(doctorProfileId, organizationId)` já existente (reenvio zera `status`/`reviewedAt`/
   `justification`, como hoje).
 - `GET /doctors/me/credentials` (novo) — lista `organizationId`, nome do hospital, `status`,
-  `justification`, `createdAt` das credenciais do médico logado. Alimenta a página
-  "Minhas credenciais".
+  `justification`, `createdAt` das credenciais do médico logado, usando o novo
+  `withDoctorCredentialsScope` (ver Dados abaixo). Alimenta a página "Minhas credenciais".
 - `GET /credentials/:id/evidence` (novo) — stream do arquivo. Reaproveita a mesma checagem de
   `getCredential`: só o médico dono ou o admin do hospital vinculado.
 
