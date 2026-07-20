@@ -91,7 +91,10 @@ export default function CredenciaisPage() {
   }
 
   async function downloadEvidence(credentialId: string, organizationId: string) {
-    const win = window.open("", "_blank", "noopener,noreferrer");
+    const win = window.open("", "_blank");
+    if (win) {
+      win.opener = null;
+    }
     try {
       const blob = await apiFetchBlob(`/credentials/${credentialId}/evidence?organizationId=${organizationId}`);
       const url = URL.createObjectURL(blob);
