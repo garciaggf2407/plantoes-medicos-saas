@@ -6,6 +6,7 @@ import { TenantContextService } from "../organizations/tenant-context";
 import { ListCitiesUseCase } from "../organizations/list-cities.use-case";
 import { StorageService } from "../storage/storage.service";
 import type { AuthenticatedUser } from "../identity/guards/authentication.guard";
+import type { MyCredentialDto } from "@plantoes/shared";
 
 export interface DoctorProfileInput {
   crmNumber: string;
@@ -249,7 +250,7 @@ export class CredentialsService {
    * evidenceUrl nunca é retornado -- o arquivo só sai por
    * getEvidenceFile, que reaplica autorização por credencial.
    */
-  async listOwnCredentials(actor: AuthenticatedUser) {
+  async listOwnCredentials(actor: AuthenticatedUser): Promise<MyCredentialDto[]> {
     if (actor.role !== UserRole.DOCTOR) {
       throw new ForbiddenException("Somente médico lista as próprias credenciais");
     }
@@ -270,7 +271,7 @@ export class CredentialsService {
       organizationName: c.organization.name,
       status: c.status,
       justification: c.justification,
-      createdAt: c.createdAt,
+      createdAt: c.createdAt.toISOString(),
     }));
   }
 }
