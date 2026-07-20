@@ -267,7 +267,24 @@ async function seedSc6() {
   };
 }
 
-const SEEDERS = { sc1: seedSc1, sc2: seedSc2, sc3: seedSc3, sc4: seedSc4, sc5: seedSc5, sc6: seedSc6 };
+async function seedSc7() {
+  // T-credencial-upload: médico sem credencial nenhuma envia CRM via
+  // /medico/credenciais e vê o status mudar para PENDING.
+  const suffix = tag();
+  const { org, admin } = await createOrgAndAdmin("sc7", suffix);
+  const doctor = await prisma.user.create({
+    data: { oidcSubject: `e2e-sc7-doctor-${suffix}`, email: `e2e-sc7-doctor-${suffix}@example.com`, role: "DOCTOR" },
+  });
+  await prisma.doctorProfile.create({ data: { userId: doctor.id, crmNumber: `CRM-SC7-${suffix}`, specialties: ["Clinica Geral"] } });
+  return {
+    orgId: org.id,
+    orgName: org.name,
+    doctorSubject: doctor.oidcSubject,
+    doctorEmail: doctor.email,
+  };
+}
+
+const SEEDERS = { sc1: seedSc1, sc2: seedSc2, sc3: seedSc3, sc4: seedSc4, sc5: seedSc5, sc6: seedSc6, sc7: seedSc7 };
 
 async function cleanup(scenario) {
   const prefix = `e2e-${scenario}-`;

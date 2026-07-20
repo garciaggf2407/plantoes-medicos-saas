@@ -120,7 +120,7 @@ reports/   Relatórios de regressão E2E + screenshots
 
 ## Roadmap
 
-- [ ] Fluxo de envio/reenvio de credencial (CRM) pelo médico via UI — o backend já suporta, falta a tela
+- [x] Fluxo de envio/reenvio de credencial (CRM) pelo médico via UI — página `/medico/credenciais`, upload real de arquivo (PDF/JPG/PNG) via storage MinIO
 - [ ] Ativar credenciais reais de provedor OIDC (Google) na demo pública — código já pronto (`RealOidcProvider`, genérico via discovery), falta só configurar `OIDC_ISSUER_URL`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` no ambiente
 - [ ] Tela de notificações in-app (backend pronto — outbox + worker + email)
 - [ ] Provisionamento de hospital e convite de admin para hospital *já existente* via UI de superadmin (backend pronto nos dois casos — `POST /organizations` e `POST /organizations/:id/admins` — falta só a tela; a leitura em `organization-detail.tsx` continua deliberadamente só-leitura, ver comentário no arquivo)

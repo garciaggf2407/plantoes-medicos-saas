@@ -85,14 +85,22 @@ export interface Sc6Fixture {
   doctorEmail: string;
 }
 
+export interface Sc7Fixture {
+  orgId: string;
+  orgName: string;
+  doctorSubject: string;
+  doctorEmail: string;
+}
+
 export const seedSc1 = () => runFixtureScript<Sc1Fixture>(["seed", "sc1"]);
 export const seedSc2 = () => runFixtureScript<Sc2Fixture>(["seed", "sc2"]);
 export const seedSc3 = () => runFixtureScript<Sc3Fixture>(["seed", "sc3"]);
 export const seedSc4 = () => runFixtureScript<Sc4Fixture>(["seed", "sc4"]);
 export const seedSc5 = () => runFixtureScript<Sc5Fixture>(["seed", "sc5"]);
 export const seedSc6 = () => runFixtureScript<Sc6Fixture>(["seed", "sc6"]);
+export const seedSc7 = () => runFixtureScript<Sc7Fixture>(["seed", "sc7"]);
 
-export const cleanup = (scenario: "sc1" | "sc2" | "sc3" | "sc4" | "sc5" | "sc6") =>
+export const cleanup = (scenario: "sc1" | "sc2" | "sc3" | "sc4" | "sc5" | "sc6" | "sc7") =>
   runFixtureScript<{ orgIds: string[]; userIds: string[] }>(["cleanup", scenario]);
 
 export const checkNotification = (userId: string, type: string) =>
