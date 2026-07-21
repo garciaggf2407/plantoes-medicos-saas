@@ -10,6 +10,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
   }
 
+  if (typeof body !== "object" || body === null) {
+    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+  }
+
   let lead;
   try {
     lead = validateDemoRequest(body as Record<string, unknown>);

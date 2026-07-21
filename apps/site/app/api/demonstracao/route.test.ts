@@ -38,6 +38,14 @@ describe("POST /api/demonstracao", () => {
     expect(response.status).toBe(400);
   });
 
+  it("returns 400 for a JSON body that isn't an object (e.g. null)", async () => {
+    const response = await POST(jsonRequest(null));
+    expect(response.status).toBe(400);
+    const payload = await response.json();
+    expect(payload.error).toBe("JSON inválido");
+    expect(validateMock).not.toHaveBeenCalled();
+  });
+
   it("returns 400 when validation fails, with the validator's message", async () => {
     validateMock.mockImplementation(() => {
       throw new Error("Informe o nome do hospital");

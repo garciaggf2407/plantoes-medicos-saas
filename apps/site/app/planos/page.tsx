@@ -22,7 +22,7 @@ const TIERS = [
     description: "Para redes com mais de uma unidade.",
     features: [
       "Tudo do plano anterior",
-      "Isolamento de dado por unidade (RLS dedicado)",
+      "Isolamento de dado por unidade dentro da mesma rede",
       "Suporte prioritário",
     ],
   },
@@ -31,7 +31,7 @@ const TIERS = [
     description: "Para grandes redes hospitalares e múltiplas unidades.",
     features: [
       "Tudo do plano anterior",
-      "Relatório de auditoria exportável para acreditação (ONA/JCI)",
+      "Dados de auditoria completos para apoiar acreditação (ONA/JCI)",
       "Gestor de conta dedicado",
     ],
   },
@@ -54,7 +54,7 @@ export default function PlanosPage() {
             <ul className="mt-4 flex flex-1 flex-col gap-2 text-sm text-foreground">
               {tier.features.map((feature) => (
                 <li key={feature} className="flex gap-2">
-                  <span className="text-accent-gold">✓</span>
+                  <span className="text-accent-gold" aria-hidden="true">✓</span>
                   {feature}
                 </li>
               ))}
