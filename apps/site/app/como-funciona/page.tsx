@@ -12,18 +12,24 @@ const STEPS = [
     alt: "Tela do médico listando plantões disponíveis por hospital",
     title: "O médico busca plantões, hospital por hospital",
     body: "Cada candidatura já carrega o vínculo com o hospital certo — é nesse vínculo que a credencial (CRM) é verificada, não uma vez só de forma genérica.",
+    width: 1280,
+    height: 900,
   },
   {
     src: "/screenshots/reg-admin-revisao-desktop.png",
     alt: "Fila de revisão do hospital com credenciais e candidaturas pendentes",
     title: "O hospital revisa numa fila única",
     body: "Credenciais pendentes de aprovação aparecem na mesma fila de revisão que o resto da operação — nenhuma ferramenta separada, nenhuma planilha paralela.",
+    width: 1280,
+    height: 900,
   },
   {
     src: "/screenshots/reg-admin-calendario-desktop.png",
     alt: "Calendário consolidado de plantões da unidade hospitalar",
     title: "O plantão aprovado aparece no calendário da unidade",
     body: "Depois da aprovação, o plantão preenchido fica visível no calendário da unidade — a mesma tela que a gestão já usa no dia a dia.",
+    width: 1280,
+    height: 1149,
   },
 ];
 
@@ -41,7 +47,7 @@ export default function ComoFuncionaPage() {
             <h2 className="font-serif text-2xl font-semibold text-primary">{step.title}</h2>
             <p className="max-w-2xl text-foreground">{step.body}</p>
             <div className="overflow-hidden rounded-card border border-border shadow-card">
-              <Image src={step.src} alt={step.alt} width={1280} height={800} className="w-full" />
+              <Image src={step.src} alt={step.alt} width={step.width} height={step.height} className="w-full" />
             </div>
           </article>
         ))}
