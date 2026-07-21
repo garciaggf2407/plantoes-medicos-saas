@@ -10,7 +10,8 @@
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
     "dev:web": "pnpm --filter @plantoes/web dev",
-    "dev:api": "pnpm --filter @plantoes/api start:dev"
+    "dev:api": "pnpm --filter @plantoes/api start:dev",
+    "dev:site": "pnpm --filter @plantoes/site dev"
   },
   "devDependencies": {
     "playwright": "^1.61.1",

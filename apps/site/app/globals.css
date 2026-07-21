@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens — identidade própria do site "Aval", deliberadamente
+ * distinta da paleta operacional de apps/web (ver
+ * docs/superpowers/specs/2026-07-21-aval-marketing-site-design.md):
+ * tom institucional/auditoria, não "dashboard de produto".
+ *
+ *   Primária (marca, CTAs, header/footer)  -> primary (navy profundo)
+ *   Accent de confiança/selo                -> accent-gold
+ *   Fundo                                   -> background (creme quente)
+ *   Superfície (cards, header)              -> surface
+ *   Erro (formulário)                       -> error
+ *
+ * Tipografia: serifada (Fraunces) em títulos, Inter no corpo.
+ */
+
+:root {
+  --background: #faf6ec;
+  --foreground: #1b2230;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+
+  --color-primary: #10243e;
+  --color-primary-hover: #0b1a2c;
+  --color-surface: #fffdf8;
+  --color-foreground-secondary: #4b5468;
+  --color-border: #e3d9c2;
+
+  --color-accent-gold: #b08d46;
+  --color-accent-gold-bg: #f5eedd;
+
+  --color-error: #b3261e;
+  --color-error-bg: #fbeceb;
+
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+
+  --shadow-card: 0 1px 2px rgba(16, 36, 62, 0.05), 0 12px 32px rgba(16, 36, 62, 0.08);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
