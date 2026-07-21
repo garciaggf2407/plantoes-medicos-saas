@@ -506,7 +506,7 @@ const SECTIONS = [
   },
   {
     title: "Trilha de auditoria imutável",
-    body: "Cada decisão sobre uma credencial — envio, aprovação, reenvio — gera um registro de auditoria com quem agiu, quando e por quê. Esse histórico não é editável pela interface: é a fonte de verdade para responder a qualquer questionamento sobre um plantão específico, meses depois do fato.",
+    body: "Toda decisão do hospital sobre uma credencial — aprovar, pedir reenvio, marcar como expirada — gera um registro de auditoria com quem agiu, quando e por quê. Esse histórico não é editável pela interface: é a fonte de verdade para responder a qualquer questionamento sobre um plantão específico, meses depois do fato.",
   },
   {
     title: "Isolamento por hospital (RLS)",
