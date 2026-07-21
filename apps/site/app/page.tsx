@@ -49,7 +49,7 @@ export default function Home() {
           </h2>
           <p className="mt-4 text-foreground">
             Isolamento de dado por hospital construído no banco — não é uma checagem de tela. Trilha
-            de auditoria imutável desde a primeira submissão.
+            de auditoria imutável em cada decisão do hospital.
           </p>
           <Link href="/seguranca" className="mt-4 inline-block font-semibold text-primary hover:underline">
             Ver como funciona a segurança →
