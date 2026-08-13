@@ -46,7 +46,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --if-present exec tsc --noEmit
+      - run: pnpm -r exec tsc --noEmit
 
   unit-tests:
     name: Unit tests
