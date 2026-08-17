@@ -15,7 +15,13 @@ concurrency:
 
 env:
   PNPM_VERSION: "11"
-  NODE_VERSION: "20"
+  # 22, nao 20: pnpm 11 exige Node >=22.13 e nem inicia no 20 --
+  # `ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: node:sqlite`,
+  # porque node:sqlite so existe a partir do 22. Com o 20 aqui, TODOS os
+  # seis jobs morriam no `pnpm install`, nao so os testes.
+  # 22 (e nao 24) para casar com infra/api.Dockerfile e infra/web.Dockerfile,
+  # que ja rodam node:22-bookworm-slim.
+  NODE_VERSION: "22"
 
 jobs:
   lint:
