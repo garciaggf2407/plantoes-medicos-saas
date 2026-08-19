@@ -29,6 +29,12 @@ COPY apps/web/package.json apps/web/package.json
 COPY apps/site/package.json apps/site/package.json
 COPY packages/shared/package.json packages/shared/package.json
 
+# O postinstall de apps/api roda "prisma generate", que precisa do schema
+# ANTES do install. Sem isto o install falha com "schema.prisma: file not
+# found" -- o postinstall entrou em 12/08, depois do ultimo deploy, entao
+# o defeito so aparece em build limpo.
+COPY apps/api/prisma apps/api/prisma
+
 RUN pnpm install --frozen-lockfile
 
 COPY packages/shared packages/shared
