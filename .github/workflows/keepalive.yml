@@ -1,0 +1,48 @@
+# Mantém a demo pública viva contra os dois relógios do plano gratuito:
+#
+#   Render   — hiberna o serviço após 15 min sem tráfego. Acordar custa
+#              ~50s, e o visitante vê "Carregando..." nesse tempo todo.
+#   Supabase — pausa o projeto após ~7 dias sem atividade NO BANCO. Foi o
+#              que matou a demo entre 22/07 e 18/08 sem ninguém notar.
+#
+# Um ping só resolve os dois porque GET /health consulta o Postgres
+# (ver apps/api/src/app.service.ts). Pingar uma rota estática manteria
+# apenas o Render acordado.
+#
+# Limitação conhecida: o GitHub atrasa cron em horário de pico e desativa
+# workflows agendados em repositório sem commits por 60 dias. Para uma
+# demo isso é aceitável; para carga real, o certo é sair do plano gratuito.
+name: Keep demo alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping /health
+    runs-on: ubuntu-latest
+    steps:
+      - name: Acordar a API e tocar o banco
+        run: |
+          # --max-time generoso de proposito: quando o servico esta
+          # hibernado a primeira resposta leva ~50s, e esse e justamente
+          # o caso que este workflow existe para evitar.
+          corpo=$(curl -sS --max-time 120 -w "\n%{http_code}" \
+            https://plantoes-medicos-api.onrender.com/health)
+          codigo=$(printf '%s' "$corpo" | tail -n1)
+          json=$(printf '%s' "$corpo" | sed '$d')
+          echo "http=$codigo corpo=$json"
+
+          if [ "$codigo" != "200" ]; then
+            echo "::error::/health respondeu $codigo"
+            exit 1
+          fi
+          case "$json" in
+            *'"database":"ok"'*) echo "banco acessivel" ;;
+            *) echo "::warning::API de pe, mas o banco respondeu degradado: $json" ;;
+          esac
