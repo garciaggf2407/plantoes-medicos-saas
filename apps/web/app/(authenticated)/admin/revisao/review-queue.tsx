@@ -14,6 +14,26 @@ function centsToReais(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+/**
+ * O CRM chega do banco em duas formas -- "123456-SP" e "CRM-SP-123456",
+ * conforme a origem do cadastro. Prefixar cego produzia "CRM CRM-SP-...".
+ * Normaliza só para exibição; o dado não é tocado.
+ */
+function formatCrm(raw: string): string {
+  return `CRM ${raw.replace(/^CRM[\s-]*/i, "")}`;
+}
+
+/** Mesmo dia: "27/08/2026, 10:09 – 22:09" em vez de repetir a data. */
+function formatRange(startIso: string, endIso: string): string {
+  const ini = new Date(startIso);
+  const fim = new Date(endIso);
+  const dia = ini.toLocaleDateString("pt-BR", { dateStyle: "short" });
+  const hIni = ini.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const hFim = fim.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (ini.toDateString() === fim.toDateString()) return `${dia}, ${hIni} – ${hFim}`;
+  return `${dia}, ${hIni} – ${fim.toLocaleDateString("pt-BR", { dateStyle: "short" })}, ${hFim}`;
+}
+
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
@@ -159,7 +179,9 @@ export function ReviewQueue() {
     <div>
       {pendingCount > 0 && (
         <p className="mb-6 border-l-[3px] border-pending bg-pending-bg px-4 py-3 text-sm text-label">
-          Cada decisão é registrada com o seu nome numa trilha que não pode ser alterada depois.
+          Cada decisão é registrada com o seu nome numa trilha que não pode ser alterada depois. A
+          justificativa é obrigatória para aprovar e para rejeitar, com ao menos 5 caracteres, e fica
+          visível para o médico.
         </p>
       )}
 
@@ -188,7 +210,7 @@ export function ReviewQueue() {
                   </Badge>
                   <div className="min-w-0 flex-1">
                     <div className="tabular text-lg font-semibold text-label">
-                      CRM {c.doctorProfile.crmNumber}
+                      {formatCrm(c.doctorProfile.crmNumber)}
                     </div>
                     <div className="mt-0.5 text-sm text-label-secondary">
                       {c.doctorProfile.user.email}
@@ -265,16 +287,14 @@ export function ReviewQueue() {
                   </Badge>
                   <div className="min-w-0 flex-1">
                     <div className="tabular text-lg font-semibold text-label">
-                      CRM {a.doctorProfile.crmNumber}
+                      {formatCrm(a.doctorProfile.crmNumber)}
                     </div>
                     <div className="mt-0.5 text-sm text-label-secondary">
                       {a.doctorProfile.user.email}
                     </div>
                     <div className="mt-2 text-sm text-label">
                       {a.shift.specialty} ·{" "}
-                      <span className="tabular">
-                        {formatDateTime(a.shift.startsAt)} – {formatDateTime(a.shift.endsAt)}
-                      </span>
+                      <span className="tabular">{formatRange(a.shift.startsAt, a.shift.endsAt)}</span>
                     </div>
                     <div className="tabular mt-1 text-sm text-label-secondary">
                       {centsToReais(a.shift.valueCents)}
@@ -331,9 +351,6 @@ function ReviewActions({
         onChange={(e) => onJustificationChange(e.target.value)}
         className="mt-1.5 w-full rounded-control border border-separator bg-surface px-3 py-2.5 text-sm text-label focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       />
-      <p className="mt-1.5 text-xs text-label-secondary">
-        Obrigatória nos dois casos, com ao menos 5 caracteres. Fica visível para o médico.
-      </p>
 
       {/* Peso assimétrico: aprovar é sólido, rejeitar é contornado. */}
       <div className="mt-3 flex flex-wrap items-center gap-3">
