@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Evidence file: PDF, JPG, or PNG only; max size 5MB (spec: `docs/superpowers/specs/2026-07-18-credencial-upload-design.md`).
+- Evidence file: PDF, JPG, or PNG only; max size 5MB (spec: `docs/design/specs/2026-07-18-credencial-upload-design.md`).
 - Storage: MinIO, S3-compatible, running as a service in `infra/docker-compose.yml` — never exposed to the browser (Approach 2, proxy-through-API, from the spec).
 - No presigned URLs anywhere in this feature.
 - All new/changed backend authorization must fail closed (no fallback), matching the existing style in `tenant-context.ts` and `credentials.service.ts`.
@@ -86,7 +86,7 @@ to:
   /**
    * Lista TODOS os hospitais -- leitura cross-tenant, restrita a
    * SUPERADMIN e DOCTOR (E-2, T-2.1.2; ampliado para DOCTOR em
-   * docs/superpowers/specs/2026-07-18-credencial-upload-design.md —
+   * docs/design/specs/2026-07-18-credencial-upload-design.md —
    * alimenta a seleção de hospital em /medico/credenciais). Só
    * leitura: nenhuma via de escrita em nome de um hospital é exposta
    * por esta rota.
@@ -135,7 +135,7 @@ git commit -m "feat(api): permitir DOCTOR listar hospitais em GET /organizations
 Create `apps/api/prisma/migrations/20260719120000_doctor_credentials_policy/migration.sql`:
 
 ```sql
--- "Minhas credenciais" (docs/superpowers/specs/2026-07-18-credencial-upload-design.md)
+-- "Minhas credenciais" (docs/design/specs/2026-07-18-credencial-upload-design.md)
 -- precisa agregar credenciais do médico em QUALQUER hospital, mas RLS
 -- escopa uma transação a um único organization_id por vez. Mesma
 -- solução já usada em 20260710223000_doctor_calendar_policy: uma
@@ -402,7 +402,7 @@ function requireEnv(name: string): string {
 /**
  * Wrapper fino sobre a API S3 do MinIO. Nunca exposto ao browser --
  * todo upload/download passa pela API (ver Approach 2 em
- * docs/superpowers/specs/2026-07-18-credencial-upload-design.md).
+ * docs/design/specs/2026-07-18-credencial-upload-design.md).
  */
 @Injectable()
 export class StorageService {

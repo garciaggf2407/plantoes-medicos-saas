@@ -4,7 +4,7 @@
 
 `plantoes-medicos-saas` (o produto autenticado já em produção) é um marketplace B2B2C de
 plantões médicos: hospitais publicam vagas, médicos se candidatam, admin do hospital aprova e
-revisa evidência de CRM (`docs/superpowers/plans/2026-07-19-credencial-upload.md`).
+revisa evidência de CRM (`docs/design/plans/2026-07-19-credencial-upload.md`).
 
 Pesquisa de mercado (2026-07-21) mostra o espaço já disputado por operações com efeito de rede
 estabelecido — Revoluna (39 mil médicos, matching por IA, 100% grátis pro médico), Pega Plantão,

@@ -196,7 +196,7 @@ Expected: lockfile updates, `apps/site` linked into the workspace, no errors.
 /*
  * Design tokens — identidade própria do site "Aval", deliberadamente
  * distinta da paleta operacional de apps/web (ver
- * docs/superpowers/specs/2026-07-21-aval-marketing-site-design.md):
+ * docs/design/specs/2026-07-21-aval-marketing-site-design.md):
  * tom institucional/auditoria, não "dashboard de produto".
  *
  *   Primária (marca, CTAs, header/footer)  -> primary (navy profundo)
@@ -1431,7 +1431,7 @@ Expected: `200` for all six paths.
 
 - [ ] **Step 3: Manual browser pass**
 
-Open `http://localhost:3002` in a real browser (per this project's established convention of verifying UI changes by hand, not just automated checks — see `_archive/athena-planning/STATE.md`'s "Login clicável" precedent). Click through Home → Segurança → Como funciona → Planos → Sobre → Solicitar demonstração, confirm: header/footer nav present on every page, CTA visible at all times, no layout break on mobile width (resize to ~375px), Planos page shows no price anywhere, screenshots on Como funciona load correctly.
+Open `http://localhost:3002` in a real browser (per this project's established convention of verifying UI changes by hand, not just automated checks). Click through Home → Segurança → Como funciona → Planos → Sobre → Solicitar demonstração, confirm: header/footer nav present on every page, CTA visible at all times, no layout break on mobile width (resize to ~375px), Planos page shows no price anywhere, screenshots on Como funciona load correctly.
 
 - [ ] **Step 4: Document launch blockers**
 
@@ -1441,7 +1441,7 @@ Open `http://localhost:3002` in a real browser (per this project's established c
 
 Standalone Next.js marketing site. No auth, no database, no dependency on
 `apps/web` or `apps/api`. See
-`docs/superpowers/specs/2026-07-21-aval-marketing-site-design.md` for the
+`docs/design/specs/2026-07-21-aval-marketing-site-design.md` for the
 full design rationale.
 
 ## Local development

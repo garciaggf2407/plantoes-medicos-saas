@@ -12,7 +12,7 @@ function requireEnv(name: string): string {
 /**
  * Wrapper fino sobre a API S3 do MinIO. Nunca exposto ao browser --
  * todo upload/download passa pela API (ver Approach 2 em
- * docs/superpowers/specs/2026-07-18-credencial-upload-design.md).
+ * docs/design/specs/2026-07-18-credencial-upload-design.md).
  */
 @Injectable()
 export class StorageService {

@@ -68,7 +68,7 @@ export class OrganizationsController {
   /**
    * Lista TODOS os hospitais -- leitura cross-tenant, restrita a
    * SUPERADMIN e DOCTOR (E-2, T-2.1.2; ampliado para DOCTOR em
-   * docs/superpowers/specs/2026-07-18-credencial-upload-design.md —
+   * docs/design/specs/2026-07-18-credencial-upload-design.md —
    * alimenta a seleção de hospital em /medico/credenciais). Só
    * leitura: nenhuma via de escrita em nome de um hospital é exposta
    * por esta rota.

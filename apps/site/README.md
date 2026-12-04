@@ -2,7 +2,7 @@
 
 Standalone Next.js marketing site. No auth, no database, no dependency on
 `apps/web` or `apps/api`. See
-`docs/superpowers/specs/2026-07-21-aval-marketing-site-design.md` for the
+`docs/design/specs/2026-07-21-aval-marketing-site-design.md` for the
 full design rationale.
 
 ## Local development
