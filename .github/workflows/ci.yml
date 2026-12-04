@@ -167,9 +167,17 @@ jobs:
       # exercer autorizacao nenhuma. Justamente os testes onde isso e
       # mais caro. Manter a variavel ausente faz o `??=` cair na role
       # restrita.
+      #
+      # TEST_ADMIN_DATABASE_URL e outra variavel, entao nao interfere no
+      # `??=` de DATABASE_URL acima: ela so alimenta
+      # test/support/admin-prisma.ts, a conexao privilegiada que os testes
+      # usam para limpar fixtures (audit_logs e imutavel para plantoes_app).
+      # A senha repete a do service container, pelo mesmo motivo do passo
+      # de migrations.
       - run: pnpm test
         env:
           ALLOW_FAKE_OIDC: "true"
+          TEST_ADMIN_DATABASE_URL: postgresql://postgres:postgres_ci_ephemeral@localhost:5432/plantoes_medicos?schema=public
 
   build:
     name: Build
