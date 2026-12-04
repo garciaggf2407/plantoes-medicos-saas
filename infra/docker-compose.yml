@@ -46,33 +46,23 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  # Armazenamento S3 da evidencia de credencial. adobe/s3mock no lugar do
+  # MinIO: as imagens minio/minio e minio/mc sairam do Docker Hub e nao
+  # baixam mais. A API so usa PutObject e GetObject com forcePathStyle; o
+  # s3mock nao valida credencial, mas as variaveis MINIO_* seguem com esse
+  # nome no codigo. O bucket nasce no start (INITIAL_BUCKETS) e os dados
+  # ficam no volume nomeado, que so e gravavel em /s3mockroot (a imagem roda
+  # como usuario nao-root e so esse diretorio ja existe com o dono certo).
+  s3mock:
+    image: adobe/s3mock:5.2.3
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ${MINIO_BUCKET}
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
     volumes:
-      - minio-data:/data
+      - s3mock-data:/s3mockroot
     ports:
-      - "${MINIO_HOST_PORT:-9000}:9000"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  minio-createbucket:
-    image: minio/mc:latest
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 ${MINIO_ACCESS_KEY} ${MINIO_SECRET_KEY} &&
-      mc mb -p local/${MINIO_BUCKET} &&
-      exit 0
-      "
+      - "${MINIO_HOST_PORT:-9000}:9090"
 
   migrate:
     build:
@@ -108,7 +98,7 @@ services:
       NOTIFICATIONS_WORKER_ENABLED: "false"
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-      MINIO_ENDPOINT: "http://minio:9000"
+      MINIO_ENDPOINT: "http://s3mock:9090"
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       MINIO_BUCKET: ${MINIO_BUCKET}
@@ -119,8 +109,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-      minio-createbucket:
-        condition: service_completed_successfully
+      s3mock:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 10s
@@ -146,7 +136,7 @@ services:
       NOTIFICATIONS_POLL_INTERVAL_MS: ${NOTIFICATIONS_POLL_INTERVAL_MS:-1000}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-      MINIO_ENDPOINT: "http://minio:9000"
+      MINIO_ENDPOINT: "http://s3mock:9090"
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       MINIO_BUCKET: ${MINIO_BUCKET}
@@ -155,8 +145,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-      minio-createbucket:
-        condition: service_completed_successfully
+      s3mock:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3002/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 10s
@@ -184,4 +174,4 @@ services:
 volumes:
   postgres-data:
   redis-data:
-  minio-data:
+  s3mock-data:

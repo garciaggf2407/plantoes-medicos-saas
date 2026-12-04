@@ -56,7 +56,7 @@ jobs:
 
   # Apesar do nome, este job roda tambem os 26 *.e2e-spec.ts de apps/api
   # (o `include` do vitest.config.ts cobre `test/**`), que exigem
-  # PostgreSQL, Redis e MinIO de pe. O nome nao foi corrigido de
+  # PostgreSQL, Redis e um servidor S3 (s3mock) de pe. O nome nao foi corrigido de
   # proposito: branch protection casa required status checks pelo `name:`
   # do job, e renomear derrubaria o check obrigatorio.
   unit-tests:
@@ -103,45 +103,31 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
-      # MinIO nao pode ser um service container: a imagem minio/minio
-      # exige o argumento `server /data`, e o bloco `services:` do GitHub
-      # Actions nao aceita `command`. Este passo faz o papel dos servicos
-      # "minio" + "minio-createbucket" do compose.
-      - name: Subir MinIO e criar o bucket
-        # Estes tres valores TEM que casar com o `test.env` de
-        # apps/api/vitest.config.ts -- e de la que os testes leem as
-        # credenciais e o nome do bucket. Mudar aqui sem mudar la faz o
-        # StorageService autenticar contra um MinIO que nao o conhece.
+      # Armazenamento S3 dos testes de credencial: adobe/s3mock, no lugar do
+      # MinIO, cujas imagens (minio/minio e minio/mc) sairam do Docker Hub e
+      # nao baixam mais. A API so usa PutObject e GetObject com
+      # forcePathStyle, e as variaveis MINIO_* continuam com esse nome no
+      # codigo (o s3mock nao valida credencial). A porta 9090 do s3mock sai
+      # em 9000, a que o test.env de apps/api/vitest.config.ts espera, e o
+      # bucket nasce no start via INITIAL_BUCKETS; o nome TEM que casar com
+      # MINIO_BUCKET de la.
+      - name: Subir s3mock e conferir o bucket
         env:
-          MINIO_ACCESS_KEY: minio_dev_local
-          MINIO_SECRET_KEY: minio_dev_local_secret
-          MINIO_BUCKET: plantoes-credentials
+          S3_BUCKET: plantoes-credentials
         run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER="$MINIO_ACCESS_KEY" \
-            -e MINIO_ROOT_PASSWORD="$MINIO_SECRET_KEY" \
-            minio/minio:latest server /data
+          docker run -d --name s3mock -p 9000:9090             -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS="$S3_BUCKET"             adobe/s3mock:5.2.3
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null; then
-              echo "minio pronto apos ${i} tentativa(s)"
+            if curl -fsS "http://127.0.0.1:9000/$S3_BUCKET?max-keys=0" >/dev/null; then
+              echo "s3mock pronto e bucket $S3_BUCKET existe apos ${i} tentativa(s)"
               break
             fi
             if [ "$i" -eq 30 ]; then
-              echo "minio nao ficou pronto em 60s"
-              docker logs minio
+              echo "s3mock ou o bucket nao ficou pronto em 60s"
+              docker logs s3mock
               exit 1
             fi
             sleep 2
           done
-          # --entrypoint sh e obrigatorio: a imagem minio/mc tem `mc` como
-          # entrypoint, entao sem isso o argumento vira o subcomando
-          # `mc sh`, que nao existe ("`sh` is not a recognized command").
-          # O docker-compose.yml acerta pelo mesmo motivo, sobrescrevendo
-          # `entrypoint`.
-          docker run --rm --network host --entrypoint sh minio/mc:latest -c "
-            mc alias set local http://127.0.0.1:9000 '$MINIO_ACCESS_KEY' '$MINIO_SECRET_KEY' &&
-            mc mb -p local/$MINIO_BUCKET
-          "
 
       - run: pnpm install --frozen-lockfile
 
