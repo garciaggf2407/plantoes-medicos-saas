@@ -13,4 +13,8 @@ apps/web/test-results/
 apps/web/playwright-report/
 .vercel/
 .superpowers/
-.claude/settings.local.json
+# Ferramentas locais do autor: worktrees, protótipos de design e instruções privadas
+.claude/
+.design-canvas/
+.design-canvas-produto/
+CLAUDE.md
