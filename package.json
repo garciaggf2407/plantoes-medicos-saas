@@ -14,7 +14,7 @@
     "dev:site": "pnpm --filter @plantoes/site dev"
   },
   "devDependencies": {
-    "playwright": "^1.61.1",
-    "typescript": "^5.7.2"
+    "playwright": "^1.65.2",
+    "typescript": "^5.9.3"
   }
 }
