@@ -44,6 +44,10 @@ Três perfis de usuário, cada um com um fluxo completo:
 | ![Detalhe de plantão](reports/screenshots/reg-medico-plantao-detalhe-desktop.png) | ![Fila de revisão](reports/screenshots/reg-admin-revisao-desktop.png) |
 | ![Calendário do médico](reports/screenshots/reg-medico-calendario-desktop.png) | ![Calendário do hospital](reports/screenshots/reg-admin-calendario-desktop.png) |
 
+![Navegação do administrador do hospital](docs/media/plantoes-demo.gif)
+
+Administrador do hospital na versão local, com dados de teste: gestão de plantões, fila de revisão de credenciais e candidaturas, calendário e perfil.
+
 ## Arquitetura
 
 ```
