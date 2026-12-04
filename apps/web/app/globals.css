@@ -83,3 +83,22 @@ body {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Dica de espera longa do LoadingState. A demo pública roda em plano
+ * gratuito (API no Render, banco no Supabase) e a primeira visita após
+ * horas parada leva cerca de 1 minuto para acordar a API. Só CSS: depois
+ * de 8s sem a tela resolver, a linha passa de hidden a visible. Com
+ * visibility (e não opacity) leitores de tela também só a recebem nesse
+ * momento, e não logo na primeira carga.
+ */
+@keyframes loading-slow-hint-in {
+  to {
+    visibility: visible;
+  }
+}
+
+.loading-slow-hint {
+  visibility: hidden;
+  animation: loading-slow-hint-in 0s linear 8s forwards;
+}
