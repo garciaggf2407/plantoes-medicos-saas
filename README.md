@@ -105,7 +105,7 @@ pnpm test                 # unit + integração (Vitest) em todos os workspaces
 pnpm --filter @plantoes/web exec playwright test   # E2E
 ```
 
-A API tem 186 testes (27 arquivos). Os de integração precisam de Postgres, Redis e um servidor S3 (adobe/s3mock) no ar; o `infra/docker-compose.yml` sobe os três.
+A API tem 186 testes (28 arquivos). Os de integração precisam de Postgres, Redis e um servidor S3 (adobe/s3mock) no ar; o `infra/docker-compose.yml` sobe os três.
 
 ## Estrutura do monorepo
 
@@ -137,7 +137,7 @@ As decisões de projeto, e a revisão do que a IA produziu, foram minhas. Os pon
 - Isolamento entre hospitais no banco. O `organizationId` vem sempre da sessão autenticada, nunca do corpo ou da query da requisição, e as tabelas de cada hospital têm política de Row-Level Security nas migrations. A API roda com uma role restrita (`plantoes_app`), sujeita a essas políticas.
 - Concorrência na aprovação de candidatura. Um índice único parcial no banco garante que um plantão nunca tenha duas candidaturas aprovadas. O `SELECT ... FOR UPDATE` na linha do plantão serializa decisões simultâneas antes de qualquer `UPDATE`; sem ele, duas decisões ao mesmo tempo podiam gerar um deadlock do Postgres em vez de um conflito limpo.
 - Notificações por outbox. O evento é gravado na mesma transação da decisão e um worker o publica depois, então uma falha entre salvar e notificar não perde o evento.
-- Testes. A API tem 186 testes de unidade e integração, em 27 arquivos, que rodam contra Postgres real. Parte deles também precisa de Redis e de um servidor S3 (adobe/s3mock).
+- Testes. A API tem 186 testes de unidade e integração, em 28 arquivos, que rodam contra Postgres real. Parte deles também precisa de Redis e de um servidor S3 (adobe/s3mock).
 
 ## Roadmap
 
