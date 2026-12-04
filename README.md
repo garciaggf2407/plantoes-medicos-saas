@@ -130,7 +130,7 @@ reports/   Relatórios de regressão E2E + screenshots
 
 ## Como foi construído
 
-Este projeto foi feito com assistência de IA. Usei o Claude Code para escrever boa parte do código, dos testes e da documentação. Parte dos commits traz a linha `Co-Authored-By`, e o histórico não foi reescrito.
+Este projeto foi feito com assistência de IA. Usei o Claude Code para escrever boa parte do código, dos testes e da documentação.
 
 As decisões de projeto, e a revisão do que a IA produziu, foram minhas. Os pontos principais:
 
