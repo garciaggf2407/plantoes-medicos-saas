@@ -71,7 +71,13 @@ describe("Auth (integração — login/callback/logout)", () => {
     expect(sessionCookieHeader).toBeTruthy();
     expect(sessionCookieHeader).toMatch(/HttpOnly/i);
     expect(sessionCookieHeader).toMatch(/Secure/i);
-    expect(sessionCookieHeader).toMatch(/SameSite=Lax/i);
+    // SameSite=None, nao Lax: com COOKIE_SECURE=true (forcado no topo
+    // deste arquivo) o SessionService emite None de proposito -- front e
+    // API ficam em dominios diferentes em producao, e fetch() cross-site
+    // com credentials:"include" nunca envia cookie Lax/Strict. Ver o
+    // comentario em src/identity/session.service.ts e o commit c720e4c,
+    // que mudou o comportamento sem atualizar esta assercao.
+    expect(sessionCookieHeader).toMatch(/SameSite=None/i);
 
     const sessionCookie = extractCookie(callbackCookies, "plantoes_session");
 

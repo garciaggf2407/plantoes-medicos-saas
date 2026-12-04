@@ -15,7 +15,13 @@ concurrency:
 
 env:
   PNPM_VERSION: "11"
-  NODE_VERSION: "20"
+  # 22, nao 20: pnpm 11 exige Node >=22.13 e nem inicia no 20 --
+  # `ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: node:sqlite`,
+  # porque node:sqlite so existe a partir do 22. Com o 20 aqui, TODOS os
+  # seis jobs morriam no `pnpm install`, nao so os testes.
+  # 22 (e nao 24) para casar com infra/api.Dockerfile e infra/web.Dockerfile,
+  # que ja rodam node:22-bookworm-slim.
+  NODE_VERSION: "22"
 
 jobs:
   lint:
@@ -48,9 +54,45 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r exec tsc --noEmit
 
+  # Apesar do nome, este job roda tambem os 26 *.e2e-spec.ts de apps/api
+  # (o `include` do vitest.config.ts cobre `test/**`), que exigem
+  # PostgreSQL, Redis e MinIO de pe. O nome nao foi corrigido de
+  # proposito: branch protection casa required status checks pelo `name:`
+  # do job, e renomear derrubaria o check obrigatorio.
   unit-tests:
     name: Unit tests
     runs-on: ubuntu-latest
+
+    # Nao existe bloco `env:` no nivel do job de proposito: os nomes
+    # MINIO_ACCESS_KEY/SECRET_KEY/BUCKET tambem sao definidos pelo
+    # `test.env` do apps/api/vitest.config.ts, e defini-los aqui vazaria
+    # para o passo `pnpm test` criando duas fontes para o mesmo valor.
+    # Cada variavel abaixo vive no passo que a consome.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_ephemeral
+          POSTGRES_DB: plantoes_medicos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d plantoes_medicos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -60,7 +102,85 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
+
+      # MinIO nao pode ser um service container: a imagem minio/minio
+      # exige o argumento `server /data`, e o bloco `services:` do GitHub
+      # Actions nao aceita `command`. Este passo faz o papel dos servicos
+      # "minio" + "minio-createbucket" do compose.
+      - name: Subir MinIO e criar o bucket
+        # Estes tres valores TEM que casar com o `test.env` de
+        # apps/api/vitest.config.ts -- e de la que os testes leem as
+        # credenciais e o nome do bucket. Mudar aqui sem mudar la faz o
+        # StorageService autenticar contra um MinIO que nao o conhece.
+        env:
+          MINIO_ACCESS_KEY: minio_dev_local
+          MINIO_SECRET_KEY: minio_dev_local_secret
+          MINIO_BUCKET: plantoes-credentials
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER="$MINIO_ACCESS_KEY" \
+            -e MINIO_ROOT_PASSWORD="$MINIO_SECRET_KEY" \
+            minio/minio:latest server /data
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null; then
+              echo "minio pronto apos ${i} tentativa(s)"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "minio nao ficou pronto em 60s"
+              docker logs minio
+              exit 1
+            fi
+            sleep 2
+          done
+          # --entrypoint sh e obrigatorio: a imagem minio/mc tem `mc` como
+          # entrypoint, entao sem isso o argumento vira o subcomando
+          # `mc sh`, que nao existe ("`sh` is not a recognized command").
+          # O docker-compose.yml acerta pelo mesmo motivo, sobrescrevendo
+          # `entrypoint`.
+          docker run --rm --network host --entrypoint sh minio/mc:latest -c "
+            mc alias set local http://127.0.0.1:9000 '$MINIO_ACCESS_KEY' '$MINIO_SECRET_KEY' &&
+            mc mb -p local/$MINIO_BUCKET
+          "
+
       - run: pnpm install --frozen-lockfile
+
+      # A role de runtime plantoes_app e criada SEM senha pela migration
+      # app_role_grants (fail-closed por design) -- mesma coisa que
+      # infra/entrypoint-migrate.sh faz para o compose. Usa
+      # `prisma db execute` em vez de psql para nao depender do que vem
+      # pre-instalado na imagem do runner.
+      #
+      # DATABASE_URL privilegiada existe SO neste passo. Ver o passo de
+      # teste abaixo para o motivo.
+      - name: Aplicar migrations e provisionar a role de runtime
+        working-directory: apps/api
+        env:
+          # Senha do superusuario: repete a literal do service container
+          # acima porque o contexto `env` nao esta disponivel dentro de
+          # `jobs.<id>.services`, entao nao ha como derivar uma da outra.
+          DATABASE_URL: postgresql://postgres:postgres_ci_ephemeral@localhost:5432/plantoes_medicos?schema=public
+          # Tem que casar com a senha embutida nos 26 arquivos de teste
+          # (`postgresql://plantoes_app:plantoes_app_dev_local@...`).
+          PLANTOES_APP_DB_PASSWORD: plantoes_app_dev_local
+        run: |
+          pnpm exec prisma migrate deploy --schema=prisma/schema.prisma
+          printf "ALTER ROLE plantoes_app WITH PASSWORD '%s';" "$PLANTOES_APP_DB_PASSWORD" \
+            | pnpm exec prisma db execute --url "$DATABASE_URL" --stdin
+
+      # DATABASE_URL NAO e definida aqui, de proposito.
+      #
+      # Dos 26 arquivos de teste que tocam o banco, 23 fazem
+      # `process.env.DATABASE_URL = <url do plantoes_app>` (forcado, imune
+      # ao ambiente) e 3 fazem `??=` -- test/identity/auth, /authorization
+      # e /me. Nesses tres, uma DATABASE_URL vinda daqui GANHA.
+      #
+      # Se o que viesse daqui fosse a URL de superusuario, esses tres
+      # rodariam como `postgres`, que IGNORA Row-Level Security em
+      # silencio (ver apps/api/.env.example) -- e passariam verdes sem
+      # exercer autorizacao nenhuma. Justamente os testes onde isso e
+      # mais caro. Manter a variavel ausente faz o `??=` cair na role
+      # restrita.
       - run: pnpm test
         env:
           ALLOW_FAKE_OIDC: "true"
