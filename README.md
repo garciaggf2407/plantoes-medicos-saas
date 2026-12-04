@@ -8,6 +8,8 @@ SaaS multi-tenant de gestão de plantões médicos: hospitais publicam vagas, m�
 
 **[plantoes-medicos-saas.vercel.app](https://plantoes-medicos-saas.vercel.app)**
 
+A API e o banco da demo rodam em planos gratuitos que hibernam. A primeira visita após horas parada leva cerca de 1 minuto para acordar a API; se a página ficar em "Carregando…", espere esse tempo.
+
 Cadastro self-serve de médico (sem convite) — crie uma conta direto na página de cadastro e explore o portal do médico. Hospitais não são mais auto-cadastráveis: são semeados a partir do CNES/DataSUS (rede pública e privada — CNES é cadastro obrigatório para qualquer estabelecimento de saúde no Brasil) e o admin de cada um é convidado pelo superadmin, o mesmo fluxo de produção. Login é OIDC de verdade; em ambiente sem credenciais de provedor configuradas, cai automaticamente num double local — e-mails de notificação vão só pro console, não pra caixa de entrada.
 
 ## Índice
@@ -20,7 +22,9 @@ Cadastro self-serve de médico (sem convite) — crie uma conta direto na págin
 - [Testes](#testes)
 - [Estrutura do monorepo](#estrutura-do-monorepo)
 - [Decisões técnicas que valem destaque](#decisões-técnicas-que-valem-destaque)
+- [Como foi construído](#como-foi-construído)
 - [Roadmap](#roadmap)
+- [Licença](#licença)
 
 ## Visão geral
 
@@ -97,7 +101,7 @@ pnpm test                 # unit + integração (Vitest) em todos os workspaces
 pnpm --filter @plantoes/web exec playwright test   # E2E
 ```
 
-Cobertura na última execução completa: 169/169 testes de integração de API, 11/11 cenários E2E via navegador real (Playwright).
+A API tem 186 testes (27 arquivos). Os de integração precisam de Postgres, Redis e MinIO no ar; o `infra/docker-compose.yml` sobe os três.
 
 ## Estrutura do monorepo
 
@@ -106,9 +110,11 @@ apps/
   api/     NestJS — módulos: identity, organizations, shifts, applications,
            credentials, notifications, calendar, observability
   web/     Next.js — portais medico/, admin/, admin/superadmin/
+  site/    Site de marketing do Aval, a marca comercial do produto
 packages/
   shared/  Tipos e DTOs compartilhados entre api e web
 infra/     Docker Compose, Dockerfiles, script de migração
+docs/      PRD, runbooks e, em docs/design, os specs e planos de design
 reports/   Relatórios de regressão E2E + screenshots
 ```
 
@@ -118,9 +124,24 @@ reports/   Relatórios de regressão E2E + screenshots
 - **Cidade como filtro validado, não texto livre**: a cidade do médico é sempre validada contra `Organization.city` já cadastradas, evitando o clássico "Campinas" vs "campinas" vs "Campinas-SP" como entidades distintas.
 - **Superadmin é read-only por design**: nenhuma rota de escrita em nome de um hospital é exposta ao superadmin — provisionamento continua um ato deliberado e auditado, não um efeito colateral de navegação.
 
+## Como foi construído
+
+Este projeto foi feito com assistência de IA. Usei o Claude Code para escrever boa parte do código, dos testes e da documentação. Parte dos commits traz a linha `Co-Authored-By`, e o histórico não foi reescrito.
+
+As decisões de projeto, e a revisão do que a IA produziu, foram minhas. Os pontos principais:
+
+- Isolamento entre hospitais no banco. O `organizationId` vem sempre da sessão autenticada, nunca do corpo ou da query da requisição, e as tabelas de cada hospital têm política de Row-Level Security nas migrations. A API roda com uma role restrita (`plantoes_app`), sujeita a essas políticas.
+- Concorrência na aprovação de candidatura. Um índice único parcial no banco garante que um plantão nunca tenha duas candidaturas aprovadas. O `SELECT ... FOR UPDATE` na linha do plantão serializa decisões simultâneas antes de qualquer `UPDATE`; sem ele, duas decisões ao mesmo tempo podiam gerar um deadlock do Postgres em vez de um conflito limpo.
+- Notificações por outbox. O evento é gravado na mesma transação da decisão e um worker o publica depois, então uma falha entre salvar e notificar não perde o evento.
+- Testes. A API tem 186 testes de unidade e integração, em 27 arquivos, que rodam contra Postgres real. Parte deles também precisa de Redis e MinIO.
+
 ## Roadmap
 
 - [x] Fluxo de envio/reenvio de credencial (CRM) pelo médico via UI — página `/medico/credenciais`, upload real de arquivo (PDF/JPG/PNG) via storage MinIO
 - [ ] Ativar credenciais reais de provedor OIDC (Google) na demo pública — código já pronto (`RealOidcProvider`, genérico via discovery), falta só configurar `OIDC_ISSUER_URL`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` no ambiente
 - [ ] Tela de notificações in-app (backend pronto — outbox + worker + email)
 - [ ] Provisionamento de hospital e convite de admin para hospital *já existente* via UI de superadmin (backend pronto nos dois casos — `POST /organizations` e `POST /organizations/:id/admins` — falta só a tela; a leitura em `organization-detail.tsx` continua deliberadamente só-leitura, ver comentário no arquivo)
+
+## Licença
+
+[MIT](LICENSE).
