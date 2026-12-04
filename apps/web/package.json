@@ -16,7 +16,7 @@
     "@fullcalendar/react": "^6.1.21",
     "@fullcalendar/timegrid": "^6.1.21",
     "@plantoes/shared": "workspace:*",
-    "next": "15.5.20",
+    "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
@@ -28,7 +28,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.20",
+    "eslint-config-next": "15.5.29",
     "eslint-plugin-security": "^4.0.1",
     "tailwindcss": "^4",
     "typescript": "^5",
